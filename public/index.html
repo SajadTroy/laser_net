@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+<body>
+    <h2>Laser Audio Streamer</h2>
+    <input type="file" id="audioFile" accept="audio/*">
+    <button onclick="uploadAndPlay()">Transmit via Laser</button>
+
+    <script>
+        async function uploadAndPlay() {
+            const fileInput = document.getElementById('audioFile');
+            const formData = new FormData();
+            formData.append('audio', fileInput.files[0]);
+
+            alert("Uploading and starting transmission...");
+            await fetch('/transmit', { method: 'POST', body: formData });
+        }
+    </script>
+</body>
+</html>
