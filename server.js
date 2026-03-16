@@ -22,30 +22,36 @@ app.post('/transmit', upload.single('audio'), (req, res) => {
         .audioFrequency(8000) // 8kHz
         .pipe();
 
-    // 1. Collect all audio data into memory first
     stream.on('data', (chunk) => {
         audioBuffer = Buffer.concat([audioBuffer, chunk]);
     });
 
-    // 2. Once converted, drip-feed it to the Arduino
     stream.on('end', () => {
         console.log(`Conversion done. Sending ${audioBuffer.length} bytes to Arduino...`);
         let offset = 0;
+        const startTime = Date.now();
         
-        // Arduino's serial buffer holds 64 bytes max. 
-        // Sending 40 bytes every 5 milliseconds equals exactly 8000 bytes per second.
-        const chunkSize = 40; 
-        
+        // Run a high-speed loop to calculate exactly what should be sent based on the real clock
         const interval = setInterval(() => {
+            const elapsedTimeInSeconds = (Date.now() - startTime) / 1000;
+            const targetOffset = Math.floor(elapsedTimeInSeconds * 8000); 
+            
+            let bytesToSend = targetOffset - offset;
+            
+            // Cap at 40 bytes to ensure we never overflow the Arduino's 64-byte hardware buffer
+            if (bytesToSend > 40) bytesToSend = 40; 
+
+            if (bytesToSend > 0 && offset < audioBuffer.length) {
+                const end = Math.min(offset + bytesToSend, audioBuffer.length);
+                port.write(audioBuffer.slice(offset, end));
+                offset = end;
+            }
+
             if (offset >= audioBuffer.length) {
                 clearInterval(interval);
                 console.log("Transmission finished.");
-                return;
             }
-            const end = Math.min(offset + chunkSize, audioBuffer.length);
-            port.write(audioBuffer.slice(offset, end));
-            offset += chunkSize;
-        }, 5); 
+        }, 2); // Check every 2 milliseconds
         
         res.send("Transmission started!");
     });
