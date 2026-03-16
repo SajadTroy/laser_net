@@ -1,19 +1,159 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laser Audio Streamer</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --primary: #ff2a2a;
+            /* Laser Red */
+            --primary-hover: #cc0000;
+            --text-main: #ffffff;
+            --text-muted: #a0a0a0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            padding: 40px 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(255, 42, 42, 0.15);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        h2 {
+            margin-top: 0;
+            margin-bottom: 25px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .file-input-wrapper {
+            margin-bottom: 25px;
+            position: relative;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            background-color: #2a2a2a;
+            border: 1px solid #333;
+            border-radius: 8px;
+            color: var(--text-muted);
+            cursor: pointer;
+            box-sizing: border-box;
+        }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 14px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            transition: background-color 0.3s ease, transform 0.1s ease;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        button:disabled {
+            background-color: #555;
+            cursor: not-allowed;
+        }
+
+        #statusText {
+            margin-top: 20px;
+            font-size: 14px;
+            color: var(--text-muted);
+            min-height: 20px;
+        }
+    </style>
+</head>
+
 <body>
-    <h2>Laser Audio Streamer</h2>
-    <input type="file" id="audioFile" accept="audio/*">
-    <button onclick="uploadAndPlay()">Transmit via Laser</button>
+
+    <div class="container">
+        <h2>Laser Transmitter</h2>
+
+        <div class="file-input-wrapper">
+            <input type="file" id="audioFile" accept="audio/*">
+        </div>
+
+        <button id="transmitBtn" onclick="uploadAndPlay()">Start Transmission</button>
+
+        <div id="statusText">Ready to transmit...</div>
+    </div>
 
     <script>
         async function uploadAndPlay() {
             const fileInput = document.getElementById('audioFile');
+            const statusText = document.getElementById('statusText');
+            const transmitBtn = document.getElementById('transmitBtn');
+
+            if (fileInput.files.length === 0) {
+                statusText.style.color = '#ffaa00';
+                statusText.innerText = "Please select an audio file first!";
+                return;
+            }
+
             const formData = new FormData();
             formData.append('audio', fileInput.files[0]);
 
-            alert("Uploading and starting transmission...");
-            await fetch('/transmit', { method: 'POST', body: formData });
+            // Update UI to show it's working
+            transmitBtn.disabled = true;
+            statusText.style.color = '#ffffff';
+            statusText.innerText = "Uploading & converting audio...";
+
+            try {
+                const response = await fetch('/transmit', { method: 'POST', body: formData });
+
+                if (response.ok) {
+                    statusText.style.color = '#00ffaa';
+                    statusText.innerText = "Transmission in progress!";
+                } else {
+                    throw new Error('Server returned an error');
+                }
+            } catch (error) {
+                statusText.style.color = '#ff2a2a';
+                statusText.innerText = "Error during transmission. Check console.";
+                console.error(error);
+            } finally {
+                // Re-enable the button after a delay
+                setTimeout(() => {
+                    transmitBtn.disabled = false;
+                }, 3000);
+            }
         }
     </script>
+
 </body>
+
 </html>
