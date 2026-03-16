@@ -10,8 +10,11 @@
             --bg-color: #121212;
             --card-bg: #1e1e1e;
             --primary: #ff2a2a;
-            /* Laser Red */
             --primary-hover: #cc0000;
+            --secondary: #ffaa00;
+            --secondary-hover: #e69900;
+            --neutral: #555555;
+            --neutral-hover: #444444;
             --text-main: #ffffff;
             --text-muted: #a0a0a0;
         }
@@ -64,7 +67,6 @@
         }
 
         button {
-            background-color: var(--primary);
             color: white;
             border: none;
             padding: 14px 24px;
@@ -76,17 +78,44 @@
             transition: background-color 0.3s ease, transform 0.1s ease;
         }
 
-        button:hover {
-            background-color: var(--primary-hover);
-        }
-
         button:active {
             transform: scale(0.98);
         }
 
         button:disabled {
-            background-color: #555;
+            background-color: #333 !important;
+            color: #777;
             cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-warning {
+            background-color: var(--secondary);
+        }
+
+        .btn-warning:hover:not(:disabled) {
+            background-color: var(--secondary-hover);
+        }
+
+        .btn-neutral {
+            background-color: var(--neutral);
+        }
+
+        .btn-neutral:hover:not(:disabled) {
+            background-color: var(--neutral-hover);
+        }
+
+        .controls {
+            display: none;
+            gap: 10px;
+            margin-top: 15px;
         }
 
         #statusText {
@@ -107,16 +136,56 @@
             <input type="file" id="audioFile" accept="audio/*">
         </div>
 
-        <button id="transmitBtn" onclick="uploadAndPlay()">Start Transmission</button>
+        <button id="transmitBtn" class="btn-primary" onclick="uploadAndPlay()">Start Transmission</button>
+
+        <div class="controls" id="playbackControls">
+            <button id="pauseBtn" class="btn-warning" onclick="togglePause()">Pause</button>
+            <button id="resetBtn" class="btn-neutral" onclick="resetStream()">Reset</button>
+        </div>
 
         <div id="statusText">Ready to transmit...</div>
     </div>
 
     <script>
+        let isPaused = false;
+
+        // --- New: Check status on page load/refresh ---
+        window.onload = async () => {
+            try {
+                const response = await fetch('/status');
+                const state = await response.json();
+
+                if (state.isPlaying) {
+                    isPaused = state.isPaused;
+                    const transmitBtn = document.getElementById('transmitBtn');
+                    const playbackControls = document.getElementById('playbackControls');
+                    const pauseBtn = document.getElementById('pauseBtn');
+                    const statusText = document.getElementById('statusText');
+
+                    // Swap UI to show playback controls
+                    transmitBtn.style.display = 'none';
+                    playbackControls.style.display = 'flex';
+
+                    if (isPaused) {
+                        pauseBtn.innerText = "Resume";
+                        statusText.innerText = "Transmission paused.";
+                        statusText.style.color = '#ffaa00';
+                    } else {
+                        pauseBtn.innerText = "Pause";
+                        statusText.innerText = "Transmission in progress!";
+                        statusText.style.color = '#00ffaa';
+                    }
+                }
+            } catch (error) {
+                console.error("Could not fetch server status.");
+            }
+        };
+
         async function uploadAndPlay() {
             const fileInput = document.getElementById('audioFile');
             const statusText = document.getElementById('statusText');
             const transmitBtn = document.getElementById('transmitBtn');
+            const playbackControls = document.getElementById('playbackControls');
 
             if (fileInput.files.length === 0) {
                 statusText.style.color = '#ffaa00';
@@ -127,7 +196,6 @@
             const formData = new FormData();
             formData.append('audio', fileInput.files[0]);
 
-            // Update UI to show it's working
             transmitBtn.disabled = true;
             statusText.style.color = '#ffffff';
             statusText.innerText = "Uploading & converting audio...";
@@ -138,19 +206,53 @@
                 if (response.ok) {
                     statusText.style.color = '#00ffaa';
                     statusText.innerText = "Transmission in progress!";
-                } else {
-                    throw new Error('Server returned an error');
+
+                    // Swap UI to show playback controls
+                    transmitBtn.style.display = 'none';
+                    playbackControls.style.display = 'flex';
+                    isPaused = false;
+                    document.getElementById('pauseBtn').innerText = "Pause";
                 }
             } catch (error) {
                 statusText.style.color = '#ff2a2a';
-                statusText.innerText = "Error during transmission. Check console.";
-                console.error(error);
-            } finally {
-                // Re-enable the button after a delay
-                setTimeout(() => {
-                    transmitBtn.disabled = false;
-                }, 3000);
+                statusText.innerText = "Error during transmission.";
+                transmitBtn.disabled = false;
             }
+        }
+
+        async function togglePause() {
+            const pauseBtn = document.getElementById('pauseBtn');
+            const statusText = document.getElementById('statusText');
+
+            if (isPaused) {
+                await fetch('/resume', { method: 'POST' });
+                pauseBtn.innerText = "Pause";
+                statusText.innerText = "Transmission in progress!";
+                statusText.style.color = '#00ffaa';
+                isPaused = false;
+            } else {
+                await fetch('/pause', { method: 'POST' });
+                pauseBtn.innerText = "Resume";
+                statusText.innerText = "Transmission paused.";
+                statusText.style.color = '#ffaa00';
+                isPaused = true;
+            }
+        }
+
+        async function resetStream() {
+            await fetch('/reset', { method: 'POST' });
+
+            // Reset UI back to starting state
+            document.getElementById('transmitBtn').style.display = 'block';
+            document.getElementById('transmitBtn').disabled = false;
+            document.getElementById('playbackControls').style.display = 'none';
+
+            const statusText = document.getElementById('statusText');
+            statusText.innerText = "Transmission reset. Ready.";
+            statusText.style.color = 'var(--text-muted)';
+
+            // Clear file input
+            document.getElementById('audioFile').value = '';
         }
     </script>
 
